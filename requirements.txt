@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+pandas
+numpy
+statsmodels
+jinja2
+python-multipart
+wbdata
+plotly
