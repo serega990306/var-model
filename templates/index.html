@@ -23,7 +23,7 @@
 </head>
 <body class="bg-gray-50 text-gray-900 min-h-screen font-sans">
     <div class="container mx-auto p-4 max-w-6xl">
-        <h1 class="text-4xl font-bold text-center mb-8 text-gray-800">Аналитический модуль: VAR & Линейная алгебра</h1>
+        <h1 class="text-4xl font-bold text-center mb-8 text-gray-800">Аналитический модуль: Модель динамики временных рядов</h1>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
 
@@ -102,6 +102,11 @@
         <div class="bg-white rounded-xl shadow-lg p-6 border border-gray-200" style="margin-top: 20px;">
             <!-- Контейнер для интерактивного графика Plotly -->
             <div id="varChart" style="width:100%; height:500px; margin-top: 20px;"></div>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-lg p-6 border border-gray-200" style="margin-top: 20px;">
+            <!-- Контейнер для интерактивного графика Plotly -->
+            <div id="varChartFull" style="width:100%; height:500px; margin-top: 20px;"></div>
         </div>
     </div>
 
@@ -196,6 +201,7 @@
         const varSpinner = document.getElementById('varSpinner');
         const varResult = document.getElementById('varResult');
         const varChart = document.getElementById('varChart');
+        const varChartFull = document.getElementById('varChartFull');
         const countrySelect = document.getElementById('countrySelect');
         const startYear = document.getElementById('startYear');
         const endYear = document.getElementById('endYear');
@@ -209,6 +215,7 @@
 
             // Очищаем контейнер графика перед новым рендером
             Plotly.purge(varChart);
+            Plotly.purge(varChartFull);
 
             const countryCode = countrySelect.value;
             const start = startYear.value;
@@ -253,6 +260,11 @@
                     // JSON.parse превращает строку обратно в объект JS
                     const plotData = JSON.parse(data.plot_json);
                     Plotly.newPlot(varChart, plotData.data, plotData.layout);
+                }
+                if (data.plot_json_full) {
+                    // JSON.parse превращает строку обратно в объект JS
+                    const plotDataFull = JSON.parse(data.plot_json_full);
+                    Plotly.newPlot(varChartFull, plotDataFull.data, plotDataFull.layout);
                 }
 
             } catch (e) {

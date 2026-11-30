@@ -88,6 +88,61 @@ def create_plotly_forecast_plot(history_df: pd.DataFrame, forecast: np.array, st
     return fig.to_json()
 
 
+def create_plotly_plot(history_df: pd.DataFrame, columns: list):
+    """
+    Создает график, где прогноз начинается ТОЧНО в точке окончания истории.
+    """
+    fig = go.Figure()
+
+    # Проверяем, является ли индекс датой
+    is_datetime_index = isinstance(history_df.index, pd.DatetimeIndex)
+
+    if is_datetime_index and not history_df.empty:
+        last_date = history_df.index[-1]
+
+        # Пытаемся определить частоту данных (год или квартал)
+        if len(history_df.index) > 1:
+            freq = pd.infer_freq(history_df.index)
+        else:
+            # Если данных мало, предполагаем год (так как WDI часто годовой)
+            freq = 'Y'
+
+            # ВАЖНО: В новых версиях pandas 'Y' заменен на 'YE' (Year End)
+        if freq == 'Y':
+            freq = 'YE'
+
+        # Если частоту определить не удалось, ставим по умолчанию год
+        if freq is None:
+            freq = 'YE'
+
+    else:
+        # Если индекс не дата (просто числа), просто продолжаем счет
+        last_val = history_df.index[-1] if not history_df.empty else 0
+
+    # 1. Рисуем историю
+    for col in columns:
+        fig.add_trace(
+            go.Scatter(
+                x=history_df.index,
+                y=history_df[col],
+                mode='lines+markers',
+                name=f'{col} (история)'
+            )
+        )
+
+    # 3. Оформление
+    fig.update_layout(
+        title=f'Исторические данные',
+        xaxis_title="Время",
+        yaxis_title="Значение",
+        legend_title="Переменные",
+        hovermode="x unified",
+        template="plotly_white"
+    )
+
+    return fig.to_json()
+
+
 def load_wdi_data(countries=None, start_year=2010, end_year=2024):
     """
     Загружает макроэкономические данные напрямую из API World Bank v2.
@@ -210,14 +265,14 @@ def load_wdi_data(countries=None, start_year=2010, end_year=2024):
         return pd.DataFrame()
 
 
-def run_var_analysis(data: pd.DataFrame, start_year, end_year, steps: int = 5):
+def run_var_analysis(full_data: pd.DataFrame, start_year, end_year, steps: int = 5):
     """
     Обучает модель VAR на данных Всемирного банка.
     Так как данные годовые, 'steps' будет означать количество лет прогноза.
     """
+    print(full_data)
+    data = full_data.loc[start_year:end_year].copy()
     print(data)
-    train_data = data.loc[start_year:end_year].copy()
-    print(train_data)
     if data.empty:
         return {"error": "Dataframe is empty"}
 
@@ -267,7 +322,8 @@ def run_var_analysis(data: pd.DataFrame, start_year, end_year, steps: int = 5):
             "forecast": forecast.tolist(),
             "columns": data.columns.tolist(),
             "years": data.index.tolist(),
-            "plot_json": create_plotly_forecast_plot(history_df, forecast, steps, data.columns.tolist())
+            "plot_json": create_plotly_forecast_plot(history_df, forecast, steps, data.columns.tolist()),
+            "plot_json_full": create_plotly_plot(full_data, full_data.columns.tolist())
         }
 
         return result

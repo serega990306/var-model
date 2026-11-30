@@ -4,86 +4,262 @@
     <meta charset="UTF-8">
     <title>FastAPI: VAR & Gram-Schmidt</title>
     <script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body class="bg-gray-100 text-gray-900 min-h-screen">
-    <div class="container mx-auto p-4">
-        <h1 class="text-3xl font-bold text-center mb-8">Аналитический модуль</h1>
+    <!-- Подключаем Plotly.js для визуализации графиков -->
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-            <!-- Блок VAR -->
-            <div class="bg-white p-6 rounded-lg shadow">
-                <h2 class="text-xl font-semibold mb-4">1. Векторная авторегрессия (VAR)</h2>
-                <p>Используются реальные макроэкономические данные (GNP, Labor Cost).</p>
-                <button id="runVarBtn" class="mt-4 px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">
-                    Запустить прогноз
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'primary': '#2563eb',
+                        'secondary': '#10b981',
+                        'danger': '#ef4444'
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gray-50 text-gray-900 min-h-screen font-sans">
+    <div class="container mx-auto p-4 max-w-6xl">
+        <h1 class="text-4xl font-bold text-center mb-8 text-gray-800">Аналитический модуль: VAR & Линейная алгебра</h1>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+
+            <!-- БЛОК 1: ВЕКТОРНАЯ АВТОРЕГРЕССИЯ (VAR) -->
+            <div class="bg-white rounded-xl shadow-lg p-6 border border-gray-200">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-2xl font-semibold text-gray-800">1. Векторная авторегрессия (VAR)</h2>
+                    <span class="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded-full">World Bank Data</span>
+                </div>
+                <p class="text-gray-600 text-sm mb-4">Выберите страну и временной диапазон. Модель построит прогноз макроэкономических показателей (ВВП, Инфляция, Безработица).</p>
+
+                <!-- Форма выбора параметров -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Страна:</label>
+                        <select id="countrySelect" class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:ring-2 focus:ring-primary focus:border-transparent">
+                            <option value="USA">США</option>
+                            <option value="RUS">Россия</option>
+                            <option value="DEU">Германия</option>
+                            <option value="CHN">Китай</option>
+                            <option value="JPN">Япония</option>
+                            <option value="GBR">Великобритания</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Период (годы):</label>
+                        <div class="flex space-x-2">
+                            <input type="number" id="startYear" value="2010" min="1960" max="2024" class="flex-1 px-3 py-2 border border-gray-300 rounded text-sm">
+                            <input type="number" id="endYear" value="2024" min="1960" max="2024" class="flex-1 px-3 py-2 border border-gray-300 rounded text-sm">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center space-x-4">
+                    <label class="block text-sm font-medium text-gray-700 w-24">Шаги:</label>
+                    <input type="number" id="varSteps" value="5" min="1" max="10" class="w-24 px-3 py-2 border border-gray-300 rounded-md text-sm">
+                </div>
+
+                <button id="runVarBtn" class="mt-6 w-full py-3 bg-primary text-white font-semibold rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center">
+                    <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white hidden" id="varSpinner">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    Загрузить данные и построить прогноз
                 </button>
-                <pre id="varResult" class="mt-4 bg-gray-200 p-4 rounded text-sm overflow-auto" style="max-height: 300px;"></pre>
+
+                <!-- Блок для текстового вывода (Summary) и ошибок -->
+                <div id="varResult" class="mt-4 bg-gray-50 border border-gray-200 rounded-lg p-4 font-mono text-xs overflow-x-auto max-h-96" style="display: none;">
+                </div>
             </div>
 
-            <!-- Блок Грама-Шмидта -->
-            <div class="bg-white p-6 rounded-lg shadow">
-                <h2 class="text-xl font-semibold mb-4">2. Процесс Грама-Шмидта</h2>
-                <form id="gsForm" class="space-y-4">
-                    <div>
-                        <label class="block text-sm font-medium">Вектор 1 (через запятую):</label>
-                        <input type="text" name="v1" value="1,1,0" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium">Вектор 2 (через запятую):</label>
-                        <input type="text" name="v2" value="1,0,1" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium">Вектор 3 (через запятую):</label>
-                        <input type="text" name="v3" value="0,1,1" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm">
-                    </div>
-                    <button type="submit" class="w-full px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700">
+            <!-- БЛОК 2: ПРОЦЕСС ГРАМА-ШМИДТА -->
+            <div class="bg-white rounded-xl shadow-lg p-6 border border-gray-200">
+                <h2 class="text-2xl font-semibold text-gray-800 mb-4">2. Процесс Грама-Шмидта</h2>
+                <p class="text-gray-600 text-sm mb-6">Введите векторы (через запятую или пробел). Алгоритм построит ортонормированный базис.</p>
+
+                <div id="vectorsContainer">
+                    <!-- Векторы будут добавляться сюда динамически -->
+                </div>
+
+                <div class="flex space-x-3 mt-4">
+                    <button id="addVectorBtn" class="flex-1 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors font-medium">
+                        + Добавить вектор
+                    </button>
+                    <button id="runGsBtn" class="flex-1 py-2 bg-secondary text-white rounded-lg hover:bg-green-600 transition-colors font-medium disabled:opacity-50">
                         Ортогонализировать
                     </button>
-                </form>
-                <pre id="gsResult" class="mt-4 bg-gray-200 p-4 rounded text-sm overflow-auto" style="max-height: 300px;"></pre>
+                </div>
+
+                <div id="gsResult" class="mt-6 bg-gray-50 border border-gray-200 rounded-lg p-4 font-mono text-xs overflow-x-auto max-h-96" style="display: none;">
+                </div>
             </div>
+
+        </div>
+
+        <div class="bg-white rounded-xl shadow-lg p-6 border border-gray-200" style="margin-top: 20px;">
+            <!-- Контейнер для интерактивного графика Plotly -->
+            <div id="varChart" style="width:100%; height:500px; margin-top: 20px;"></div>
         </div>
     </div>
 
     <script>
-        // VAR Logic
-        document.getElementById('runVarBtn').addEventListener('click', async () => {
-            const resultBox = document.getElementById('varResult');
-            resultBox.textContent = 'Загрузка...';
-            try {
-                const response = await fetch('/api/var/forecast?steps=10');
-                const data = await response.json();
-                resultBox.textContent = `Lag: ${data.lag}\n\n${data.summary}\n\nForecast:\n${JSON.stringify(data.forecast, null, 2)}`;
-            } catch (e) {
-                resultBox.textContent = 'Ошибка: ' + e;
-            }
+        // ======= БЛОК ГРАМА-ШМИДТА =======
+        const vectorsContainer = document.getElementById('vectorsContainer');
+        const addVectorBtn = document.getElementById('addVectorBtn');
+        const runGsBtn = document.getElementById('runGsBtn');
+        const gsResult = document.getElementById('gsResult');
+
+        function createVectorInput(value = '') {
+            const div = document.createElement('div');
+            div.className = 'flex items-center space-x-2 p-3 bg-gray-50 rounded border mb-2 relative';
+            div.innerHTML = `
+                <input type="text" class="flex-1 px-3 py-2 border border-gray-300 rounded text-sm focus:ring-2 focus:ring-primary focus:border-transparent font-mono"
+                       placeholder="Например: 1, 1, 0" value="${value}">
+                <button type="button" class="remove-vector-btn text-danger hover:text-red-700 font-bold text-lg px-2">&times;</button>
+            `;
+            div.querySelector('.remove-vector-btn').addEventListener('click', () => {
+                div.remove();
+                updateRunButtonState();
+            });
+            return div;
+        }
+
+        function updateRunButtonState() {
+            const inputs = vectorsContainer.querySelectorAll('input');
+            const hasValidData = Array.from(inputs).some(input => input.value.trim() !== '');
+            runGsBtn.disabled = !hasValidData;
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            vectorsContainer.appendChild(createVectorInput('1, 1, 0'));
+            vectorsContainer.appendChild(createVectorInput('1, 0, 1'));
+            vectorsContainer.appendChild(createVectorInput('0, 1, 1'));
+            updateRunButtonState();
         });
 
-        // Gram-Schmidt Logic
-        document.getElementById('gsForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const resultBox = document.getElementById('gsResult');
-            resultBox.textContent = 'Вычисление...';
+        addVectorBtn.addEventListener('click', () => {
+            vectorsContainer.appendChild(createVectorInput(''));
+        });
 
-            const formData = new FormData(e.target);
-            const payload = {
-                vectors: [
-                    formData.get('v1').split(',').map(Number),
-                    formData.get('v2').split(',').map(Number),
-                    formData.get('v3').split(',').map(Number)
-                ]
-            };
+        runGsBtn.addEventListener('click', async () => {
+            gsResult.style.display = 'block';
+            gsResult.textContent = 'Вычисление...';
+            runGsBtn.disabled = true;
+
+            const inputs = vectorsContainer.querySelectorAll('input');
+            const vectors = [];
+
+            inputs.forEach(input => {
+                const val = input.value.trim();
+                if (val) {
+                    const nums = val.split(/[\\s,]+/).map(s => parseFloat(s)).filter(n => !isNaN(n));
+                    if (nums.length > 0) {
+                        vectors.push(nums);
+                    }
+                }
+            });
+
+            if (vectors.length < 2) {
+                gsResult.textContent = 'Ошибка: Введите минимум два вектора.';
+                runGsBtn.disabled = false;
+                return;
+            }
 
             try {
                 const response = await fetch('/api/linear/gram-schmidt', {
                     method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify(payload)
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ vectors: vectors })
                 });
+
+                if (!response.ok) {
+                    const err = await response.text();
+                    gsResult.textContent = 'Ошибка API: ' + err;
+                    return;
+                }
+
                 const data = await response.json();
-                resultBox.textContent = JSON.stringify(data.q_matrix, null, 2);
+                gsResult.textContent = JSON.stringify(data.q_matrix, null, 2);
+
             } catch (e) {
-                resultBox.textContent = 'Ошибка: ' + e;
+                gsResult.textContent = 'Сетевая ошибка: ' + e.message;
+            } finally {
+                runGsBtn.disabled = false;
+            }
+        });
+
+        // ======= БЛОК VAR (Векторная авторегрессия) =======
+        const runVarBtn = document.getElementById('runVarBtn');
+        const varSpinner = document.getElementById('varSpinner');
+        const varResult = document.getElementById('varResult');
+        const varChart = document.getElementById('varChart');
+        const countrySelect = document.getElementById('countrySelect');
+        const startYear = document.getElementById('startYear');
+        const endYear = document.getElementById('endYear');
+        const varSteps = document.getElementById('varSteps');
+
+        runVarBtn.addEventListener('click', async () => {
+            varResult.style.display = 'block';
+            varResult.textContent = 'Загрузка данных Всемирного банка...';
+            varSpinner.classList.remove('hidden');
+            runVarBtn.disabled = true;
+
+            // Очищаем контейнер графика перед новым рендером
+            Plotly.purge(varChart);
+
+            const countryCode = countrySelect.value;
+            const start = startYear.value;
+            const end = endYear.value;
+            const steps = parseInt(varSteps.value) || 5;
+
+            try {
+                const url = `/api/var/worldbank?country=${countryCode}&start=${start}&end=${end}&steps=${steps}`;
+                const response = await fetch(url);
+
+                if (!response.ok) {
+                    const err = await response.text();
+                    varResult.textContent = 'Ошибка API: ' + err;
+                    return;
+                }
+
+                const data = await response.json();
+
+                // Проверка на ошибку от сервера (например, если данные не числовые)
+                if (data.error) {
+                    varResult.textContent = 'Ошибка модели: ' + data.error;
+                    return;
+                }
+
+                // --- ОТОБРАЖЕНИЕ ТЕКСТОВОГО РЕЗУЛЬТАТА (Summary) ---
+                const summary = data.summary.split('\\\\n').filter(line => line.trim() && !line.includes('Dep. Variable:')).join('\\\\n');
+
+                varResult.innerHTML = `
+                    <div class="text-green-600 mb-2">✓ Модель обучена</div>
+                    <div class="mb-2"><strong>Страна:</strong> ${data.country || countryCode}</div>
+                    <div class="mb-2"><strong>Период:</strong> ${data.start_year || start} - ${data.end_year || end}</div>
+                    <div class="mb-2"><strong>Lag (AIC):</strong> ${data.lag}</div>
+                    <div class="mb-2"><strong>Columns:</strong> ${data.columns.join(', ')}</div>
+                    <div class="mb-2"><strong>Summary:</strong></div>
+                    <pre class="text-xs whitespace-pre-wrap break-words">${summary}</pre>
+                    <div class="mt-3"><strong>Forecast (следующие ${steps} лет):</strong></div>
+                    <pre class="text-xs whitespace-pre-wrap break-words">${JSON.stringify(data.forecast, null, 2)}</pre>
+                `;
+
+                // --- ОТОБРАЖЕНИЕ ГРАФИКА ---
+                if (data.plot_json) {
+                    // JSON.parse превращает строку обратно в объект JS
+                    const plotData = JSON.parse(data.plot_json);
+                    Plotly.newPlot(varChart, plotData.data, plotData.layout);
+                }
+
+            } catch (e) {
+                varResult.textContent = 'Сетевая ошибка: ' + e.message;
+            } finally {
+                varSpinner.classList.add('hidden');
+                runVarBtn.disabled = false;
             }
         });
     </script>
