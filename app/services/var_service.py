@@ -210,11 +210,14 @@ def load_wdi_data(countries=None, start_year=2010, end_year=2024):
         return pd.DataFrame()
 
 
-def run_var_analysis(data: pd.DataFrame, steps: int = 5):
+def run_var_analysis(data: pd.DataFrame, start_year, end_year, steps: int = 5):
     """
     Обучает модель VAR на данных Всемирного банка.
     Так как данные годовые, 'steps' будет означать количество лет прогноза.
     """
+    print(data)
+    train_data = data.loc[start_year:end_year].copy()
+    print(train_data)
     if data.empty:
         return {"error": "Dataframe is empty"}
 

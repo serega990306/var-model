@@ -14,13 +14,13 @@ async def get_var_worldbank(
         steps: int = 5
 ):
     # 1. Загрузка данных на основе выбора пользователя
-    data = load_wdi_data(countries=[country], start_year=start, end_year=end)
+    data = load_wdi_data(countries=[country], start_year=start, end_year=2026)
 
     if data.empty or "error" in data:
         return {"error": "Failed to load data from World Bank for the selected parameters."}
 
     # 2. Обучение модели и прогноз
-    result = run_var_analysis(data, steps=steps)
+    result = run_var_analysis(data, start_year=start, end_year=end, steps=steps)
 
     # 3. Дополняем результат метаданными для отображения в UI
     if "error" not in result:
