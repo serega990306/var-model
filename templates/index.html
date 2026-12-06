@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>FastAPI: VAR & Gram-Schmidt</title>
+    <title>FastAPI: VAR прогнозирование</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Подключаем Plotly.js для визуализации графиков -->
     <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
@@ -13,7 +13,6 @@
                 extend: {
                     colors: {
                         'primary': '#2563eb',
-                        'secondary': '#10b981',
                         'danger': '#ef4444'
                     }
                 }
@@ -25,7 +24,7 @@
     <div class="container mx-auto p-4 max-w-6xl">
         <h1 class="text-4xl font-bold text-center mb-8 text-gray-800">Аналитический модуль: Модель динамики временных рядов</h1>
 
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div class="grid grid-cols-1 gap-8">
 
             <!-- БЛОК 1: ВЕКТОРНАЯ АВТОРЕГРЕССИЯ (VAR) -->
             <div class="bg-white rounded-xl shadow-lg p-6 border border-gray-200">
@@ -74,29 +73,19 @@
                 <div id="varResult" class="mt-4 bg-gray-50 border border-gray-200 rounded-lg p-4 font-mono text-xs overflow-x-auto max-h-96" style="display: none;">
                 </div>
             </div>
+        </div>
 
-            <!-- БЛОК 2: ПРОЦЕСС ГРАМА-ШМИДТА -->
-            <div class="bg-white rounded-xl shadow-lg p-6 border border-gray-200">
-                <h2 class="text-2xl font-semibold text-gray-800 mb-4">2. Процесс Грама-Шмидта</h2>
-                <p class="text-gray-600 text-sm mb-6">Введите векторы (через запятую или пробел). Алгоритм построит ортонормированный базис.</p>
-
-                <div id="vectorsContainer">
-                    <!-- Векторы будут добавляться сюда динамически -->
-                </div>
-
-                <div class="flex space-x-3 mt-4">
-                    <button id="addVectorBtn" class="flex-1 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors font-medium">
-                        + Добавить вектор
-                    </button>
-                    <button id="runGsBtn" class="flex-1 py-2 bg-secondary text-white rounded-lg hover:bg-green-600 transition-colors font-medium disabled:opacity-50">
-                        Ортогонализировать
-                    </button>
-                </div>
-
-                <div id="gsResult" class="mt-6 bg-gray-50 border border-gray-200 rounded-lg p-4 font-mono text-xs overflow-x-auto max-h-96" style="display: none;">
-                </div>
+        <!-- НОВЫЙ БЛОК: Таблица с данными full_data -->
+        <div class="bg-white rounded-xl shadow-lg p-6 border border-gray-200" style="margin-top: 20px;">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-xl font-semibold text-gray-800">Исходные данные (full_data)</h3>
+                <span id="fullDataCount" class="text-xs bg-gray-100 text-gray-600 px-2 py-1 rounded-full">0 строк</span>
             </div>
+            <p class="text-gray-600 text-sm mb-4">Таблица загруженных макроэкономических показателей, использованных для обучения модели VAR.</p>
 
+            <div id="fullDataTableContainer" class="overflow-x-auto max-h-96">
+                <!-- Таблица будет вставлена сюда JavaScript'ом -->
+            </div>
         </div>
 
         <div class="bg-white rounded-xl shadow-lg p-6 border border-gray-200" style="margin-top: 20px;">
@@ -111,91 +100,6 @@
     </div>
 
     <script>
-        // ======= БЛОК ГРАМА-ШМИДТА =======
-        const vectorsContainer = document.getElementById('vectorsContainer');
-        const addVectorBtn = document.getElementById('addVectorBtn');
-        const runGsBtn = document.getElementById('runGsBtn');
-        const gsResult = document.getElementById('gsResult');
-
-        function createVectorInput(value = '') {
-            const div = document.createElement('div');
-            div.className = 'flex items-center space-x-2 p-3 bg-gray-50 rounded border mb-2 relative';
-            div.innerHTML = `
-                <input type="text" class="flex-1 px-3 py-2 border border-gray-300 rounded text-sm focus:ring-2 focus:ring-primary focus:border-transparent font-mono"
-                       placeholder="Например: 1, 1, 0" value="${value}">
-                <button type="button" class="remove-vector-btn text-danger hover:text-red-700 font-bold text-lg px-2">&times;</button>
-            `;
-            div.querySelector('.remove-vector-btn').addEventListener('click', () => {
-                div.remove();
-                updateRunButtonState();
-            });
-            return div;
-        }
-
-        function updateRunButtonState() {
-            const inputs = vectorsContainer.querySelectorAll('input');
-            const hasValidData = Array.from(inputs).some(input => input.value.trim() !== '');
-            runGsBtn.disabled = !hasValidData;
-        }
-
-        document.addEventListener('DOMContentLoaded', () => {
-            vectorsContainer.appendChild(createVectorInput('1, 1, 0'));
-            vectorsContainer.appendChild(createVectorInput('1, 0, 1'));
-            vectorsContainer.appendChild(createVectorInput('0, 1, 1'));
-            updateRunButtonState();
-        });
-
-        addVectorBtn.addEventListener('click', () => {
-            vectorsContainer.appendChild(createVectorInput(''));
-        });
-
-        runGsBtn.addEventListener('click', async () => {
-            gsResult.style.display = 'block';
-            gsResult.textContent = 'Вычисление...';
-            runGsBtn.disabled = true;
-
-            const inputs = vectorsContainer.querySelectorAll('input');
-            const vectors = [];
-
-            inputs.forEach(input => {
-                const val = input.value.trim();
-                if (val) {
-                    const nums = val.split(/[\\s,]+/).map(s => parseFloat(s)).filter(n => !isNaN(n));
-                    if (nums.length > 0) {
-                        vectors.push(nums);
-                    }
-                }
-            });
-
-            if (vectors.length < 2) {
-                gsResult.textContent = 'Ошибка: Введите минимум два вектора.';
-                runGsBtn.disabled = false;
-                return;
-            }
-
-            try {
-                const response = await fetch('/api/linear/gram-schmidt', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ vectors: vectors })
-                });
-
-                if (!response.ok) {
-                    const err = await response.text();
-                    gsResult.textContent = 'Ошибка API: ' + err;
-                    return;
-                }
-
-                const data = await response.json();
-                gsResult.textContent = JSON.stringify(data.q_matrix, null, 2);
-
-            } catch (e) {
-                gsResult.textContent = 'Сетевая ошибка: ' + e.message;
-            } finally {
-                runGsBtn.disabled = false;
-            }
-        });
-
         // ======= БЛОК VAR (Векторная авторегрессия) =======
         const runVarBtn = document.getElementById('runVarBtn');
         const varSpinner = document.getElementById('varSpinner');
@@ -207,15 +111,155 @@
         const endYear = document.getElementById('endYear');
         const varSteps = document.getElementById('varSteps');
 
+        // Функция рендеринга таблицы full_data
+                // Функция рендеринга таблицы full_data (универсальная)
+        function renderFullDataTable(fullData) {
+            const container = document.getElementById('fullDataTableContainer');
+            const countBadge = document.getElementById('fullDataCount');
+
+            // --- Нормализация: превращаем любой формат pandas в массив объектов ---
+            let rows = [];
+            let columns = [];
+
+            // 0. Если пришла строка — парсим
+            if (typeof fullData === 'string') {
+                try {
+                    fullData = JSON.parse(fullData);
+                } catch {
+                    container.innerHTML = '<p class="text-gray-500 text-sm py-4">Не удалось распарсить full_data как JSON.</p>';
+                    countBadge.textContent = '0 строк';
+                    return;
+                }
+            }
+
+            if (!fullData || typeof fullData !== 'object') {
+                container.innerHTML = '<p class="text-gray-500 text-sm py-4">Данные не получены от сервера.</p>';
+                countBadge.textContent = '0 строк';
+                return;
+            }
+
+            // 1. Массив объектов: [{year: 2010, gdp: 2.5}, ...]
+            if (Array.isArray(fullData)) {
+                rows = fullData;
+                if (rows.length > 0) {
+                    columns = Object.keys(rows[0] || {});
+                }
+            }
+            // 2. orient='split': {index: [...], columns: [...], data: [[...], ...]}
+            else if (fullData.columns && Array.isArray(fullData.columns) &&
+                     fullData.data && Array.isArray(fullData.data)) {
+                columns = fullData.columns;
+                rows = fullData.data.map(rowArr => {
+                    const obj = {};
+                    columns.forEach((col, idx) => { obj[col] = rowArr[idx]; });
+                    return obj;
+                });
+            }
+            // 3. orient='dict' (по умолчанию): {col: {0: val, 1: val, ...}}
+            //    или orient='list': {col: [val, val, ...]}
+            else {
+                // Проверяем, что это объект, где значения — объекты или массивы
+                const keys = Object.keys(fullData);
+                if (keys.length === 0) {
+                    container.innerHTML = '<p class="text-gray-500 text-sm py-4">Пустой объект данных.</p>';
+                    countBadge.textContent = '0 строк';
+                    return;
+                }
+
+                columns = keys;
+
+                // Определяем ориентир: dict ({col: {idx: val}}) или list ({col: [val]})
+                const firstKey = keys[0];
+                const firstVal = fullData[firstKey];
+
+                if (Array.isArray(firstVal)) {
+                    // orient='list' — самый простой случай
+                    const rowCount = firstVal.length;
+                    for (let i = 0; i < rowCount; i++) {
+                        const obj = {};
+                        keys.forEach(col => { obj[col] = fullData[col][i]; });
+                        rows.push(obj);
+                    }
+                } else if (typeof firstVal === 'object' && firstVal !== null) {
+                    // orient='dict' — {col: {0: val, 1: val}}
+                    // Собираем все уникальные индексы из всех колонок
+                    const allIndices = new Set();
+                    keys.forEach(col => {
+                        Object.keys(fullData[col]).forEach(idx => allIndices.add(parseInt(idx)));
+                    });
+                    const sortedIndices = Array.from(allIndices).sort((a, b) => a - b);
+
+                    sortedIndices.forEach(idx => {
+                        const obj = {};
+                        keys.forEach(col => { obj[col] = fullData[col][idx]; });
+                        rows.push(obj);
+                    });
+                } else {
+                    // Неизвестная структура
+                    container.innerHTML = '<p class="text-gray-500 text-sm py-4">Неподдерживаемый формат данных (значения не являются массивами или объектами).</p>';
+                    countBadge.textContent = '0 строк';
+                    return;
+                }
+            }
+
+            if (columns.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-sm py-4">Нет колонок для отображения.</p>';
+                countBadge.textContent = '0 строк';
+                return;
+            }
+
+            // Обновляем счётчик
+            countBadge.textContent = rows.length + ' строк';
+
+            // Строим таблицу
+            let html = '<table class="min-w-full divide-y divide-gray-200 text-sm">';
+
+            // Заголовок
+            html += '<thead class="bg-gray-50 sticky top-0 z-10"><tr>';
+            columns.forEach(col => {
+                // Экранируем HTML-спецсимволы в названиях колонок
+                const safeCol = String(col).replace(/[&<>"']/g, c =>
+                    ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+                html += `<th class="px-4 py-2 text-left font-medium text-gray-700 whitespace-nowrap">${safeCol}</th>`;
+            });
+            html += '</tr></thead>';
+
+            // Тело
+            html += '<tbody class="bg-white divide-y divide-gray-100">';
+            rows.forEach((row, rowIdx) => {
+                html += `<tr class="${rowIdx % 2 === 0 ? 'bg-white' : 'bg-gray-50'} hover:bg-blue-50 transition-colors">`;
+                columns.forEach(col => {
+                    let val = row[col];
+                    if (val === null || val === undefined) {
+                        val = '—';
+                    } else if (typeof val === 'number') {
+                        val = Number(val.toFixed(6)).toLocaleString('ru-RU');
+                    } else if (val instanceof Date) {
+                        val = val.toLocaleDateString('ru-RU');
+                    } else {
+                        val = String(val).replace(/[&<>"']/g, c =>
+                            ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+                    }
+                    html += `<td class="px-4 py-2 whitespace-nowrap text-gray-600">${val}</td>`;
+                });
+                html += '</tr>';
+            });
+            html += '</tbody></table>';
+
+            container.innerHTML = html;
+        }
+
         runVarBtn.addEventListener('click', async () => {
             varResult.style.display = 'block';
             varResult.textContent = 'Загрузка данных Всемирного банка...';
             varSpinner.classList.remove('hidden');
             runVarBtn.disabled = true;
 
-            // Очищаем контейнер графика перед новым рендером
+            // Очищаем графики и таблицу перед новым рендером
             Plotly.purge(varChart);
             Plotly.purge(varChartFull);
+            document.getElementById('fullDataTableContainer').innerHTML = '<p class="text-gray-400 text-sm py-4">Загрузка данных...</p>';
+            document.getElementById('fullDataCount').textContent = '...';
 
             const countryCode = countrySelect.value;
             const start = startYear.value;
@@ -229,19 +273,22 @@
                 if (!response.ok) {
                     const err = await response.text();
                     varResult.textContent = 'Ошибка API: ' + err;
+                    document.getElementById('fullDataTableContainer').innerHTML = '<p class="text-red-500 text-sm py-4">Ошибка загрузки данных.</p>';
                     return;
                 }
 
                 const data = await response.json();
 
-                // Проверка на ошибку от сервера (например, если данные не числовые)
+                // Проверка на ошибку от сервера
                 if (data.error) {
                     varResult.textContent = 'Ошибка модели: ' + data.error;
+                    document.getElementById('fullDataTableContainer').innerHTML = '<p class="text-red-500 text-sm py-4">Ошибка: ' + data.error + '</p>';
                     return;
                 }
 
                 // --- ОТОБРАЖЕНИЕ ТЕКСТОВОГО РЕЗУЛЬТАТА (Summary) ---
-                const summary = data.summary.split('\\\\n').filter(line => line.trim() && !line.includes('Dep. Variable:')).join('\\\\n');
+                const summaryLines = data.summary.split('\n').filter(line => line.trim() && !line.includes('Dep. Variable:'));
+                const summary = summaryLines.join('\n');
 
                 varResult.innerHTML = `
                     <div class="text-green-600 mb-2">✓ Модель обучена</div>
@@ -255,20 +302,27 @@
                     <pre class="text-xs whitespace-pre-wrap break-words">${JSON.stringify(data.forecast, null, 2)}</pre>
                 `;
 
-                // --- ОТОБРАЖЕНИЕ ГРАФИКА ---
+                // --- ОТОБРАЖЕНИЕ ГРАФИКОВ ---
                 if (data.plot_json) {
-                    // JSON.parse превращает строку обратно в объект JS
                     const plotData = JSON.parse(data.plot_json);
                     Plotly.newPlot(varChart, plotData.data, plotData.layout);
                 }
                 if (data.plot_json_full) {
-                    // JSON.parse превращает строку обратно в объект JS
                     const plotDataFull = JSON.parse(data.plot_json_full);
                     Plotly.newPlot(varChartFull, plotDataFull.data, plotDataFull.layout);
                 }
 
+                // --- ОТОБРАЖЕНИЕ ТАБЛИЦЫ full_data ---
+                if (data.full_data) {
+                    renderFullDataTable(data.full_data);
+                } else {
+                    document.getElementById('fullDataTableContainer').innerHTML = '<p class="text-gray-500 text-sm py-4">Сервер не вернул full_data.</p>';
+                    document.getElementById('fullDataCount').textContent = '0 строк';
+                }
+
             } catch (e) {
                 varResult.textContent = 'Сетевая ошибка: ' + e.message;
+                document.getElementById('fullDataTableContainer').innerHTML = '<p class="text-red-500 text-sm py-4">Сетевая ошибка: ' + e.message + '</p>';
             } finally {
                 varSpinner.classList.add('hidden');
                 runVarBtn.disabled = false;

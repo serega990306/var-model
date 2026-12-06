@@ -257,9 +257,6 @@ def load_wdi_data(countries=None, start_year=2010, end_year=2024):
         logging.info(f"Успешно загружено {len(final_data)} строк. Типы данных: {final_data.dtypes.to_dict()}")
         return final_data
 
-        logging.info(f"Успешно загружено {len(df_pivot)} строк ЧИСТЫХ числовых данных из WDI.")
-        return df_pivot
-
     except Exception as e:
         logging.error(f"Ошибка при запросе к API WDI: {e}")
         return pd.DataFrame()
@@ -323,7 +320,8 @@ def run_var_analysis(full_data: pd.DataFrame, start_year, end_year, steps: int =
             "columns": data.columns.tolist(),
             "years": data.index.tolist(),
             "plot_json": create_plotly_forecast_plot(history_df, forecast, steps, data.columns.tolist()),
-            "plot_json_full": create_plotly_plot(full_data, full_data.columns.tolist())
+            "plot_json_full": create_plotly_plot(full_data, full_data.columns.tolist()),
+            "full_data": full_data
         }
 
         return result

@@ -1,4 +1,5 @@
 from fastapi import APIRouter
+import pandas as pd
 from app.schemas.var import VARForecastResponse
 from app.services.var_service import load_wdi_data, run_var_analysis
 
@@ -27,6 +28,9 @@ async def get_var_worldbank(
         result["country"] = country
         result["start_year"] = start
         result["end_year"] = end
+
+    if isinstance(result.get("full_data"), pd.DataFrame):
+        result["full_data"] = result["full_data"].to_dict(orient="list")
 
     return result
 
